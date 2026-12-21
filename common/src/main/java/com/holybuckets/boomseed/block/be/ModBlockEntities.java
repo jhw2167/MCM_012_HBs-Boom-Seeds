@@ -21,7 +21,7 @@ public class ModBlockEntities {
 
         sunjumpFlower = blockEntities
             .registerBlockEntity( id("sunjump_flower"), SunJumpFlowerBlockEntity::new,
-                () -> new Block[]{ModBlocks.sunjumpFlower} );
+                () -> new Block[]{ModBlocks.sunjumpFlower, ModBlocks.superSunjumpFlower} );
 
 
     }

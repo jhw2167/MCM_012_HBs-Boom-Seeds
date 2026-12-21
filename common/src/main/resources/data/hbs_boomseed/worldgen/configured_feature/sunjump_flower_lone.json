@@ -12,7 +12,9 @@
             "type": "minecraft:simple_state_provider",
             "state": {
               "Name": "hbs_boomseed:sunjump_flower",
-              "Properties": { "sprung": "false" }
+              "Properties": {
+                "sprung": "false"
+              }
             }
           }
         }
@@ -21,11 +23,22 @@
         {
           "type": "minecraft:block_predicate_filter",
           "predicate": {
-            "type": "minecraft:would_survive",
-            "state": {
-              "Name": "hbs_boomseed:sunjump_flower",
-              "Properties": { "sprung": "false" }
-            }
+            "type": "minecraft:all_of",
+            "predicates": [
+              {
+                "type": "minecraft:matching_blocks",
+                "blocks": "minecraft:air"
+              },
+              {
+                "type": "minecraft:would_survive",
+                "state": {
+                  "Name": "hbs_boomseed:sunjump_flower",
+                  "Properties": {
+                    "sprung": "false"
+                  }
+                }
+              }
+            ]
           }
         }
       ]

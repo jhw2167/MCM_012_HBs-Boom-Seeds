@@ -33,6 +33,7 @@ import java.util.function.Predicate;
 public class BoomSeedEntity extends ThrowableItemProjectile {
 
     private static final int GREAT_BOOM_RANGE = 1;
+    private static final int GREAT_BOOM_SOFT_GROUND_RANGE = 2;
     private static final float BOOM_ENTITY_DAMAGE = 3.0f;
     private static final float GREAT_BOOM_ENTITY_DAMAGE = 20.0f;
     private static final float DROP_CHANCE = 0.25f;
@@ -111,7 +112,7 @@ public class BoomSeedEntity extends ThrowableItemProjectile {
         super.onHitBlock(result);
         if (this.level().isClientSide || this.cosmetic || this.exploded) return;
         this.exploded = true;
-        explode(this.level(), this.position(), isGreat(), false);
+        explode(this.level(), this.position(), result.getBlockPos(), isGreat(), false, 1.0f);
     }
 
     @Override
@@ -122,9 +123,9 @@ public class BoomSeedEntity extends ThrowableItemProjectile {
 
 
     private static int boomCount=0;
-    public static void explode(Level level, Vec3 at, boolean great, boolean forceSound) {
+    public static void explode(Level level, Vec3 at, BlockPos hitPos, boolean great, boolean forceSound, float powerScale) {
         if (level.isClientSide) return;
-        damageBlocks(level, at, great);
+        damageBlocks(level, at, hitPos, great, powerScale);
         if(great || forceSound || (boomCount++>2)) {
             boomCount=0;
             playBoom(level, at, great);
@@ -144,18 +145,20 @@ public class BoomSeedEntity extends ThrowableItemProjectile {
         }
     }
 
-    private static void damageBlocks(Level level, Vec3 at, boolean great) {
-        float power = (great ? greatBoomSeedBlockDamage : boomSeedBlockDamage);
+    private static void damageBlocks(Level level, Vec3 at, BlockPos hitPos, boolean great, float powerScale) {
+        float power = (great ? greatBoomSeedBlockDamage : boomSeedBlockDamage) * powerScale;
+        float breakChance = weakBlockBreakChance * powerScale;
+        int range = (great && isSoftGround(level.getBlockState(hitPos))) ? GREAT_BOOM_SOFT_GROUND_RANGE : GREAT_BOOM_RANGE;
 
         BlockPos center = BlockPos.containing(at.x, at.y, at.z);
 
-        for (BlockPos pos: blastArea(center, at, great))
+        for (BlockPos pos: blastArea(center, at, great, range))
         {
             BlockState state = level.getBlockState(pos);
             if (!canDamage(level, pos, state, great)) continue;
 
             if (!state.requiresCorrectToolForDrops()) {
-                if (randomSource.nextFloat() < weakBlockBreakChance)
+                if (randomSource.nextFloat() < breakChance)
                     destroyDamagedBlock(level, pos);
                 continue;
             }
@@ -164,7 +167,16 @@ public class BoomSeedEntity extends ThrowableItemProjectile {
         }
     }
 
-    private static Set<BlockPos> blastArea(BlockPos center, Vec3 hitAt, boolean great)
+    private static boolean isSoftGround(BlockState state) {
+        return state.is(BlockTags.DIRT) || state.is(BlockTags.SAND);
+    }
+
+    private static boolean inBlastShape(int x, int y, int z, int range) {
+        if (Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z))) <= GREAT_BOOM_RANGE) return true;
+        return x * x + y * y + z * z <= range * range + 1;
+    }
+
+    private static Set<BlockPos> blastArea(BlockPos center, Vec3 hitAt, boolean great, int range)
     {
         Set<BlockPos> blocks = new HashSet<>();
 
@@ -178,9 +190,10 @@ public class BoomSeedEntity extends ThrowableItemProjectile {
             return posCenter.distanceToSqr(hitFace.getCenter()) <= randomSource.nextDouble()+1.5d;
         };
 
-        for (int x = -GREAT_BOOM_RANGE; x <= GREAT_BOOM_RANGE; x++) {
-            for (int y = -GREAT_BOOM_RANGE; y <= GREAT_BOOM_RANGE; y++) {
-                for (int z = -GREAT_BOOM_RANGE; z <= GREAT_BOOM_RANGE; z++) {
+        for (int x = -range; x <= range; x++) {
+            for (int y = -range; y <= range; y++) {
+                for (int z = -range; z <= range; z++) {
+                    if (!inBlastShape(x, y, z, range)) continue;
                     if(great || isCloseFalloff.test(hitFace.offset(x, y, z).getCenter()))
                         blocks.add(hitFace.offset(x, y, z));
                 }

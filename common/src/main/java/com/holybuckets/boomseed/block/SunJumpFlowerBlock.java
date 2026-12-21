@@ -13,6 +13,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -31,22 +33,29 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public class SunJumpFlowerBlock extends FlowerBlock implements EntityBlock, BonemealableBlock {
 
     public static final BooleanProperty SPRUNG = BooleanProperty.create("sprung");
 
-    private static final int LAUNCH_BLOCKS = 8;
+    public static final int LAUNCH_BLOCKS = 8;
+    public static final int SUPER_LAUNCH_BLOCKS = 24;
     private static final double VANILLA_JUMP_VELOCITY = 0.42;
-    private static final double VANILLA_JUMP_HEIGHT = 1.25;
-    private static final double LAUNCH_VELOCITY = VANILLA_JUMP_VELOCITY * Math.sqrt(LAUNCH_BLOCKS / VANILLA_JUMP_HEIGHT);
+    private static final double GRAVITY = 0.08;
+    private static final double DRAG = 0.98;
     private static final int STEW_EFFECT_SECONDS = 5;
-    private static final double LAUNCH_RANGE = 1.5;
+    private static final double ARM_RANGE = 1.75;
+    private static final double LAUNCH_RANGE = 1.2;
     private static final double NEARBY_PLAYER_RANGE = 32.0;
 
-    public SunJumpFlowerBlock(Properties properties) {
+    private final double launchVelocity;
+
+    public SunJumpFlowerBlock(Properties properties, int launchBlocks) {
         super(MobEffects.JUMP, STEW_EFFECT_SECONDS, properties);
+        this.launchVelocity = velocityForHeight(launchBlocks);
         registerDefaultState(defaultBlockState().setValue(SPRUNG, false));
     }
 
@@ -77,6 +86,20 @@ public class SunJumpFlowerBlock extends FlowerBlock implements EntityBlock, Bone
     }
 
     @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (level.isClientSide || !(placer instanceof Player player)) return;
+        if (!shouldSpringOnPlace(level, pos, player)) return;
+        if (level.getBlockEntity(pos) instanceof SunJumpFlowerBlockEntity flower) flower.springNow(player);
+    }
+
+    private static boolean shouldSpringOnPlace(Level level, BlockPos pos, Player player) {
+        BlockPos at = player.blockPosition();
+        if (at.getX() != pos.getX() || at.getZ() != pos.getZ() || at.getY() < pos.getY()) return false;
+        return level.canSeeSky(pos) && canLaunch(player);
+    }
+
+    @Override
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         super.entityInside(state, level, pos, entity);
         entity.resetFallDistance();
@@ -86,9 +109,17 @@ public class SunJumpFlowerBlock extends FlowerBlock implements EntityBlock, Bone
         return level.hasNearbyAlivePlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, NEARBY_PLAYER_RANGE);
     }
 
+    public static List<LivingEntity> findArmTargets(Level level, BlockPos pos) {
+        return findTargets(level, pos, ARM_RANGE);
+    }
+
     public static List<LivingEntity> findLaunchTargets(Level level, BlockPos pos) {
+        return findTargets(level, pos, LAUNCH_RANGE);
+    }
+
+    private static List<LivingEntity> findTargets(Level level, BlockPos pos, double distance) {
         if (!level.canSeeSky(pos)) return List.of();
-        AABB range = new AABB(pos).inflate(LAUNCH_RANGE);
+        AABB range = new AABB(pos).inflate(distance);
         return level.getEntitiesOfClass(LivingEntity.class, range, SunJumpFlowerBlock::canLaunch);
     }
 
@@ -103,18 +134,36 @@ public class SunJumpFlowerBlock extends FlowerBlock implements EntityBlock, Bone
         level.setBlock(pos, current.setValue(SPRUNG, sprung), UPDATE_CLIENTS);
     }
 
-    public static void launch(Level level, BlockPos pos, BlockState state) {
+    public static void launch(Level level, BlockPos pos, BlockState state, LivingEntity... extraTargets) {
         setSprung(level, pos, state, true);
         level.playSound(null, pos, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 1.0f, 1.2f);
 
-        for (LivingEntity target : findLaunchTargets(level, pos)) {
-            launchEntity(target);
+        Set<LivingEntity> targets = new LinkedHashSet<>(findLaunchTargets(level, pos));
+        targets.addAll(List.of(extraTargets));
+        double velocity = state.getBlock() instanceof SunJumpFlowerBlock flower ? flower.launchVelocity : VANILLA_JUMP_VELOCITY;
+        for (LivingEntity target : targets) {
+            launchEntity(target, velocity);
         }
     }
 
-    private static void launchEntity(LivingEntity entity) {
+    private static double velocityForHeight(int blocks) {
+        double velocity = VANILLA_JUMP_VELOCITY;
+        while (heightFor(velocity) < blocks) velocity += 0.01;
+        return velocity;
+    }
+
+    private static double heightFor(double velocity) {
+        double height = 0;
+        while (velocity > 0) {
+            height += velocity;
+            velocity = (velocity - GRAVITY) * DRAG;
+        }
+        return height;
+    }
+
+    private static void launchEntity(LivingEntity entity, double velocity) {
         Vec3 motion = entity.getDeltaMovement();
-        entity.setDeltaMovement(motion.x, LAUNCH_VELOCITY, motion.z);
+        entity.setDeltaMovement(motion.x, velocity, motion.z);
         entity.resetFallDistance();
         entity.hurtMarked = true;
 

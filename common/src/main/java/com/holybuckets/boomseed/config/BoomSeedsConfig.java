@@ -51,6 +51,6 @@ public class BoomSeedsConfig {
     public float weakBlockBreakChance = 0.35f;
 
     @Comment("Damage to blocks decays by this float every 1 second")
-    public float boomSeedDamageDecayRate = 0.20f;
+    public float boomSeedDamageDecayRate = 0.14f;
 
 }

@@ -3,6 +3,7 @@ package com.holybuckets.boomseed;
 
 import com.holybuckets.boomseed.config.BoomSeedsConfig;
 import com.holybuckets.foundation.event.EventRegistrar;
+import com.holybuckets.boomseed.block.SunJumpFlowerGrowth;
 import com.holybuckets.boomseed.entity.BoomSeedEntity;
 import com.holybuckets.foundation.event.custom.ServerTickEvent;
 import com.holybuckets.foundation.event.custom.TickType;
@@ -29,6 +30,7 @@ public class BoomSeedsMain {
         EventRegistrar registrar = EventRegistrar.getInstance();
         registrar.registerOnBeforeServerStarted(this::onServerStarting);
         registrar.registerOnServerTick(TickType.ON_20_TICKS, this::on20Ticks);
+        SunJumpFlowerGrowth.init(registrar);
     }
 
     private void on20Ticks(ServerTickEvent e) {

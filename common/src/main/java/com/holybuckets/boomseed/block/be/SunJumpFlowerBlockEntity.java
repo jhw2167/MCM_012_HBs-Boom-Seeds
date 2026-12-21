@@ -3,6 +3,7 @@ package com.holybuckets.boomseed.block.be;
 import com.holybuckets.boomseed.block.SunJumpFlowerBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -59,6 +60,13 @@ public class SunJumpFlowerBlockEntity extends BlockEntity implements GeoBlockEnt
         triggerAnim(ACTION_CONTROLLER, POP_OUT_TRIGGER);
     }
 
+    public void springNow(LivingEntity target) {
+        if (phase != Phase.READY || level == null) return;
+        triggerAnim(ACTION_CONTROLLER, POP_OUT_TRIGGER);
+        SunJumpFlowerBlock.launch(level, worldPosition, getBlockState(), target);
+        setPhase(Phase.SPRUNG);
+    }
+
     private void setPhase(Phase next) {
         this.phase = next;
         this.phaseTick = 0;
@@ -71,7 +79,7 @@ public class SunJumpFlowerBlockEntity extends BlockEntity implements GeoBlockEnt
         switch (phase) {
             case READY -> {
                 if (!SunJumpFlowerBlock.hasNearbyPlayer(level, pos)) return;
-                if (!SunJumpFlowerBlock.findLaunchTargets(level, pos).isEmpty()) arm();
+                if (!SunJumpFlowerBlock.findArmTargets(level, pos).isEmpty()) arm();
             }
             case ARMING -> {
                 if (phaseTick < ARM_TICKS) return;
@@ -80,12 +88,14 @@ public class SunJumpFlowerBlockEntity extends BlockEntity implements GeoBlockEnt
             }
             case SPRUNG -> {
                 if (phaseTick < SPRUNG_TICKS) return;
+                //stopTriggeredAnim(ACTION_CONTROLLER, POP_OUT_TRIGGER);
                 triggerAnim(ACTION_CONTROLLER, POP_IN_TRIGGER);
                 SunJumpFlowerBlock.setSprung(level, pos, state, false);
                 setPhase(Phase.RESETTING);
             }
             case RESETTING -> {
                 if (phaseTick < RESET_TICKS) return;
+                //stopTriggeredAnim(ACTION_CONTROLLER, POP_IN_TRIGGER);
                 setPhase(Phase.READY);
             }
         }

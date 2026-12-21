@@ -14,12 +14,14 @@ public class ModBlocks {
 
     public static Block templateBlock;
     public static Block sunjumpFlower;
+    public static Block superSunjumpFlower;
     //public static Block[] scopedSharestones = new SharestoneBlock[DyeColor.values().length];
 
     public static void initialize(BalmBlocks blocks) {
         blocks.register(() -> templateBlock = new EmptyBlock(defaultProperties()), () -> itemBlock(templateBlock), id("template_block"));
-        blocks.register(() -> sunjumpFlower = new SunJumpFlowerBlock(flowerProperties()), () -> itemBlock(sunjumpFlower), id("sunjump_flower"));
-        Balm.getItems().addToCreativeModeTab(id(Constants.MOD_ID), () -> new ItemLike[]{ sunjumpFlower });
+        blocks.register(() -> sunjumpFlower = new SunJumpFlowerBlock(flowerProperties(), SunJumpFlowerBlock.LAUNCH_BLOCKS), () -> itemBlock(sunjumpFlower), id("sunjump_flower"));
+        blocks.register(() -> superSunjumpFlower = new SunJumpFlowerBlock(flowerProperties(), SunJumpFlowerBlock.SUPER_LAUNCH_BLOCKS), () -> itemBlock(superSunjumpFlower), id("super_sunjump_flower"));
+        Balm.getItems().addToCreativeModeTab(id(Constants.MOD_ID), () -> new ItemLike[]{ sunjumpFlower, superSunjumpFlower });
 
         /*
         DyeColor[] colors = DyeColor.values();

@@ -20,7 +20,8 @@ import java.util.Random;
 
 public class BoomSeedItem extends Item {
 
-    private static final int USE_COOLDOWN_TICKS = 8;
+    private static final int USE_COOLDOWN_TICKS = 6;
+    private static final float DIRECT_USE_POWER_SCALE = 1.15f;
     private static final int BOOM_SEED_COUNT = 3;
     private static final float BOOM_SEED_DAMAGE_SCALE = 0.5f;
 
@@ -39,7 +40,7 @@ public class BoomSeedItem extends Item {
 
         if (!level.isClientSide) {
             Vec3 at = context.getClickLocation();
-            BoomSeedEntity.explode(level, at, great, true);
+            BoomSeedEntity.explode(level, at, context.getClickedPos(), great, true, DIRECT_USE_POWER_SCALE);
             if (player != null) throwSeeds(level, player, true);
             if (player == null || !player.getAbilities().instabuild) stack.shrink(1);
         }
@@ -60,11 +61,11 @@ public class BoomSeedItem extends Item {
 
         if (!level.isClientSide) {
             throwSeeds(level, player, false);
-            player.getCooldowns().addCooldown(this, USE_COOLDOWN_TICKS);
+            if (!player.getAbilities().instabuild) stack.shrink(1);
         }
 
+        player.getCooldowns().addCooldown(this, USE_COOLDOWN_TICKS);
         player.awardStat(Stats.ITEM_USED.get(this));
-        if (!player.getAbilities().instabuild) stack.shrink(1);
 
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }

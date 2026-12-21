@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "EEE",
+    "ESE",
+    "EEE"
+  ],
+  "key": {
+    "E": { "item": "hbs_foundation:enchanted_essence" },
+    "S": { "item": "hbs_boomseed:sunjump_flower" }
+  },
+  "result": { "item": "hbs_boomseed:super_sunjump_flower", "count": 1 }
+}
